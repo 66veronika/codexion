@@ -3,59 +3,75 @@
 /*                                                        :::      ::::::::   */
 /*   monitor.c                                          :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: vskopova <vskopova@student.42.fr>          +#+  +:+       +#+        */
+/*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 17:10:56 by vskopova          #+#    #+#             */
-/*   Updated: 2026/11/21 20:47:51 by vskopova         ###   ########.fr       */
+/*   Updated: 2026/12/26 17:14:05 by veronikasko      ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-static int	coder_burned_out(t_data *data, t_coder *coder);
+static int	all_coders_finished(t_data *data)
+{
+	int	i;
+
+	i = 0;
+	while (i < data->number_of_coders)
+	{
+		if (data->coders[i].compiles_done
+			< data->number_of_compiles_required)
+			return (0);
+		i++;
+	}
+	return (1);
+}
+
+static int	check_coders(t_data *data)
+{
+	int		i;
+	long	now;
+
+	if (all_coders_finished(data))
+		return (1);
+	i = 0;
+	now = get_time_ms();
+	while (i < data->number_of_coders)
+	{
+		if (now - data->coders[i].last_compile_start
+			>= data->time_to_burnout)
+		{
+			data->stopped = 1;
+			pthread_mutex_lock(&data->log_mutex);
+			printf("%ld %d burned out\n",
+				now - data->start_time, data->coders[i].id);
+			pthread_mutex_unlock(&data->log_mutex);
+			return (1);
+		}
+		i++;
+	}
+	return (0);
+}
 
 void	*monitor_routine(void *arg)
 {
 	t_data	*data;
-	int		i;
 
 	data = (t_data *)arg;
-	while (!simulation_stopped(data))
+	if (wait_for_start(data))
+		return (NULL);
+	while (1)
 	{
-		i = 0;
-		while (i < data->number_of_coders)
+		pthread_mutex_lock(&data->state_mutex);
+		if (data->stopped || check_coders(data))
 		{
-			if (coder_burned_out(data, &data->coders[i]))
-			{
-				stop_simulation(data);
-				return (NULL);
-			}
-			i++;
+			data->stopped = 1;
+			pthread_mutex_unlock(&data->state_mutex);
+			stop_simulation(data);
+			return (NULL);
 		}
-		usleep(1000);
+		pthread_mutex_unlock(&data->state_mutex);
+		usleep(500);
 	}
 	return (NULL);
-}
-
-static int	coder_burned_out(t_data *data, t_coder *coder)
-{
-	long	now;
-	long	last_compile;
-
-	pthread_mutex_lock(&data->state_mutex);
-	last_compile = coder->last_compile_start;
-	pthread_mutex_unlock(&data->state_mutex);
-	now = get_time_ms();
-	if (now - last_compile >= data->time_to_burnout)
-		return (1);
-	return (0);
-}
-
-long	get_time_ms(void)
-{
-	struct timespec	ts;
-
-	if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
-		return (-1);
-	return (ts.tv_sec * 1000L + ts.tv_nsec / 1000000L);
 }

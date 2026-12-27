@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   dongle.c                                           :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: vskopova <vskopova@student.42.fr>          +#+  +:+       +#+        */
+/*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/19 16:40:10 by vskopova          #+#    #+#             */
-/*   Updated: 2026/11/19 16:57:37 by vskopova         ###   ########.fr       */
+/*   Updated: 2026/12/16 19:40:16 by veronikasko      ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -18,6 +18,7 @@ void		cleanup_dongles(t_data *data);
 static int	init_dongle(t_dongle *dongle)
 {
 	dongle->available_at = 0;
+	dongle->in_use = 0;
 	if (pthread_mutex_init(&dongle->mutex, NULL) != 0)
 		return (1);
 	return (0);
@@ -61,4 +62,18 @@ void	cleanup_dongles(t_data *data)
 {
 	if (data->dongles)
 		destroy_dongles(data, data->number_of_coders);
+}
+
+void	assign_dongles(t_data *data)
+{
+	int	i;
+
+	i = 0;
+	while (i < data->number_of_coders)
+	{
+		data->coders[i].left_dongle = &data->dongles[i];
+		data->coders[i].right_dongle
+			= &data->dongles[(i + 1) % data->number_of_coders];
+		i++;
+	}
 }

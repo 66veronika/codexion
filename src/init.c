@@ -1,0 +1,35 @@
+#include "codexion.h"
+
+int	init_all(t_data *data)
+{
+	if (init_coders(data) != 0)
+		return (1);
+	if (init_dongles(data) != 0)
+	{
+		free(data->coders);
+		return (1);
+	}
+	if (init_simulation(data) != 0)
+	{
+		cleanup_dongles(data);
+		free(data->coders);
+		return (1);
+	}
+	if (init_scheduler(data) != 0)
+	{
+		cleanup_simulation(data);
+		cleanup_dongles(data);
+		free(data->coders);
+		return (1);
+	}
+	assign_dongles(data);
+	return (0);
+}
+
+void	cleanup_all(t_data *data)
+{
+	cleanup_scheduler(data);
+	cleanup_simulation(data);
+	cleanup_dongles(data);
+	free(data->coders);
+}

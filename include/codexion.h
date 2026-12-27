@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   codexion.h                                         :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: vskopova <vskopova@student.42.fr>          +#+  +:+       +#+        */
+/*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/14 19:16:07 by vskopova          #+#    #+#             */
-/*   Updated: 2026/11/21 21:00:37 by vskopova         ###   ########.fr       */
+/*   Updated: 2026/12/26 21:54:48 by veronikasko      ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -28,21 +28,41 @@ typedef enum e_scheduler
 	EDF
 }	t_scheduler;
 
+typedef struct s_dongle
+{
+	pthread_mutex_t	mutex;
+	long			available_at;
+	int				in_use;
+}	t_dongle;
+
+typedef struct s_data	t_data;
+
 typedef struct s_coder
 {
 	int			id;
 	int			compiles_done;
 	long		last_compile_start;
 	pthread_t	thread;
+	t_data		*data;
+	t_dongle	*left_dongle;
+	t_dongle	*right_dongle;
 }	t_coder;
 
-typedef struct s_dongle
+typedef struct s_request
 {
-	pthread_mutex_t	mutex;
-	long			available_at;
-}	t_dongle;
+	t_coder	*coder;
+	long	deadline;
+	long	sequence;
+}	t_request;
 
-typedef struct s_data
+typedef struct s_heap
+{
+	t_request	*requests;
+	int			size;
+	int			capacity;
+}	t_heap;
+
+struct s_data
 {
 	int				number_of_coders;
 	int				time_to_burnout;
@@ -57,7 +77,16 @@ typedef struct s_data
 	long			start_time;
 	int				stopped;
 	pthread_mutex_t state_mutex;
-}	t_data;
+	pthread_mutex_t	log_mutex;
+	t_heap			heap;
+	long			next_sequence;
+	pthread_mutex_t	scheduler_mutex;
+	pthread_cond_t	scheduler_cond;
+	pthread_t		monitor;
+	int				started;
+	pthread_cond_t	start_cond;
+};
+
 
 int		parse_arguments(int argc, char **argv, t_data *data);
 int		init_coders(t_data *data);
@@ -69,6 +98,37 @@ void	cleanup_simulation(t_data *data);
 void	stop_simulation(t_data *data);
 void	set_start_time(t_data *data);
 long	get_time_ms(void);
-void	update_compile_time(t_data *data, t_coder *coder);
+void	*coder_routine(void *arg);
+int		start_threads(t_data *data);
+void	join_threads(t_data *data);
+void	log_action(t_coder *coder, char *message);
+void	assign_dongles(t_data *data);
+int		init_heap(t_data *data);
+void	cleanup_heap(t_data *data);
+int		init_scheduler(t_data *data);
+void	cleanup_scheduler(t_data *data);
+int		request_has_priority(t_data *data, t_request *a,
+	t_request *b);
+void	heap_swap(t_request *a, t_request *b);
+int		heap_push(t_data *data, t_request request);
+void	heap_sift_down(t_data *data, int i);
+int		heap_pop(t_data *data, t_request *request);
+t_request	*heap_peek(t_data *data);
+int		init_all(t_data *data);
+void	cleanup_all(t_data *data);
+int		can_acquire_dongles(t_coder *coder);
+void	reserve_dongles(t_coder *coder);
+void	release_dongles(t_coder *coder);
+int		acquire_dongles(t_coder *coder);
+int		simulation_sleep(t_data *data, long duration);
+void	*monitor_routine(void *arg);
+int		update_compile_time(t_data *data, t_coder *coder);
+int		wait_for_start(t_data *data);
+int		heap_find(t_data *data, t_coder *coder);
+void	heap_remove(t_data *data, int i);
+int		has_conflicting_priority(t_data *data, t_request *request);
+void	wait_for_turn(t_coder *coder);
+void	prepare_initial_requests(t_data *data);
+int		initial_request_ready(t_data *data, t_request *request);
 
 #endif

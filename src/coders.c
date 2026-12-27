@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   coders.c                                           :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: vskopova <vskopova@student.42.fr>          +#+  +:+       +#+        */
+/*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 17:04:45 by vskopova          #+#    #+#             */
-/*   Updated: 2026/11/19 16:43:07 by vskopova         ###   ########.fr       */
+/*   Updated: 2026/12/04 17:56:03 by veronikasko      ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -25,6 +25,7 @@ int	init_coders(t_data *data)
 		data->coders[i].id = i + 1;
 		data->coders[i].compiles_done = 0;
 		data->coders[i].last_compile_start = 0;
+		data->coders[i].data = data;
 		i++;
 	}
 	return (0);
