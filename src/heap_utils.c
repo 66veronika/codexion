@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   heap_utils.c                                       :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/27 12:00:00 by vskopova          #+#    #+#             */
+/*   Updated: 2026/12/27 12:00:00 by vskopova         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "codexion.h"
 
 int	request_has_priority(t_data *data, t_request *a, t_request *b)
@@ -20,6 +32,7 @@ void	heap_swap(t_request *a, t_request *b)
 	*a = *b;
 	*b = temp;
 }
+
 void	heap_sift_down(t_data *data, int i)
 {
 	int			left;

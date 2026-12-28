@@ -43,8 +43,8 @@ static int	check_coders(t_data *data)
 		{
 			data->stopped = 1;
 			pthread_mutex_lock(&data->log_mutex);
-			printf("%ld %d burned out\n",
-				now - data->start_time, data->coders[i].id);
+			write_log(now - data->start_time,
+				data->coders[i].id, "burned out");
 			pthread_mutex_unlock(&data->log_mutex);
 			return (1);
 		}

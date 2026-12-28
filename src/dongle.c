@@ -13,11 +13,10 @@
 #include "codexion.h"
 
 static void	destroy_dongles(t_data *data, int count);
-void		cleanup_dongles(t_data *data);
 
 static int	init_dongle(t_dongle *dongle)
 {
-	dongle->available_at = 0;
+	dongle->available_at_us = 0;
 	dongle->in_use = 0;
 	if (pthread_mutex_init(&dongle->mutex, NULL) != 0)
 		return (1);

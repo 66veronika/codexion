@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   scheduler.c                                        :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/27 12:00:00 by vskopova          #+#    #+#             */
+/*   Updated: 2026/12/27 12:00:00 by vskopova         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "codexion.h"
 
 int	init_scheduler(t_data *data)
@@ -25,4 +37,3 @@ void	cleanup_scheduler(t_data *data)
 	pthread_mutex_destroy(&data->scheduler_mutex);
 	cleanup_heap(data);
 }
-

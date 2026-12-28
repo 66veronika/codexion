@@ -25,11 +25,12 @@ static int	compile(t_coder *coder)
 {
 	t_data	*data;
 	int		result;
+	long	start;
 
 	data = coder->data;
 	if (acquire_dongles(coder) != 0)
 		return (1);
-	if (update_compile_time(data, coder) != 0)
+	if (update_compile_time(data, coder, &start) != 0)
 	{
 		release_dongles(coder);
 		return (1);
@@ -37,7 +38,8 @@ static int	compile(t_coder *coder)
 	log_action(coder, "has taken a dongle");
 	log_action(coder, "has taken a dongle");
 	log_action(coder, "is compiling");
-	result = simulation_sleep(data, data->time_to_compile);
+	result = simulation_sleep_until(data,
+			start + (long)data->time_to_compile * 1000);
 	if (result == 0)
 		increment_compiles(coder);
 	release_dongles(coder);
@@ -47,13 +49,17 @@ static int	compile(t_coder *coder)
 static int	debug_and_refactor(t_coder *coder)
 {
 	t_data	*data;
+	long	start;
 
 	data = coder->data;
+	start = get_time_us();
 	log_action(coder, "is debugging");
-	if (simulation_sleep(data, data->time_to_debug) != 0)
+	if (simulation_sleep_until(data, start + (long)data->time_to_debug * 1000))
 		return (1);
+	start = get_time_us();
 	log_action(coder, "is refactoring");
-	if (simulation_sleep(data, data->time_to_refactor) != 0)
+	if (simulation_sleep_until(data,
+			start + (long)data->time_to_refactor * 1000))
 		return (1);
 	return (0);
 }
@@ -64,19 +70,12 @@ static void	single_coder(t_coder *coder)
 
 	data = coder->data;
 	pthread_mutex_lock(&data->scheduler_mutex);
-	pthread_mutex_lock(&coder->left_dongle->mutex);
-	coder->left_dongle->in_use = 1;
+	set_dongle_state(coder->left_dongle, 1, 0);
 	pthread_mutex_unlock(&data->scheduler_mutex);
 	log_action(coder, "has taken a dongle");
 	while (!simulation_stopped(data))
 		usleep(500);
-	pthread_mutex_lock(&data->scheduler_mutex);
-	coder->left_dongle->available_at = get_time_ms()
-		+ data->dongle_cooldown;
-	coder->left_dongle->in_use = 0;
-	pthread_mutex_unlock(&coder->left_dongle->mutex);
-	pthread_cond_broadcast(&data->scheduler_cond);
-	pthread_mutex_unlock(&data->scheduler_mutex);
+	release_dongles(coder);
 }
 
 void	*coder_routine(void *arg)

@@ -1,6 +1,6 @@
 NAME		= codexion
 
-RM 			= rm -rf
+RM 			= rm -f
 CC			= cc
 CFLAGS		= -Wall -Wextra -Werror -pthread
 INCLUDES	= -Iinclude
@@ -26,7 +26,6 @@ SRCS		=	src/main.c\
 				src/scheduler_priority.c \
 				src/scheduler_wait.c \
 				src/scheduler_start.c
-
 
 
 OBJS 		= $(SRCS:.c=.o)

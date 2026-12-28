@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   scheduler_start.c                                  :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/27 12:00:00 by vskopova          #+#    #+#             */
+/*   Updated: 2026/12/27 12:00:00 by vskopova         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "codexion.h"
 
 static void	enqueue_group(t_data *data, int i)
@@ -10,6 +22,8 @@ static void	enqueue_group(t_data *data, int i)
 		request.deadline = data->start_time + data->time_to_burnout;
 		request.sequence = data->next_sequence++;
 		heap_push(data, request);
+		if (data->number_of_coders - i <= 2)
+			break ;
 		i += 2;
 	}
 }

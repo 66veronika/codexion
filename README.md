@@ -117,17 +117,17 @@ These mechanisms have passed the described regression tests; they are not a proo
 
 ### Cooldown and waiting
 
-On release, each dongle's `available_at` is set to the current time plus its cooldown. Acquisition checks both ownership and this timestamp. Timed condition waits allow a coder to recheck cooldown expiration even if no new release signal arrives. Otherwise, waits use a short timeout to recheck eligibility. Every wake-up is followed by another eligibility check.
+On release, each dongle's `available_at_us` is set using monotonic microseconds plus the cooldown converted to microseconds. A one-microsecond guard for positive cooldowns prevents truncation from shortening the interval. Acquisition checks both ownership and this timestamp. Timed condition waits allow a coder to recheck cooldown expiration even if no new release signal arrives. Otherwise, waits use a short timeout to recheck eligibility. Every wake-up is followed by another eligibility check.
 
 ### Burnout detection and shutdown
 
 The monitor checks shared state between `usleep(500)` calls. Deadline updates reject a compilation start if that coder's deadline has already expired. The subject requires burnout reporting within 10 ms; the polling interval supports that goal, but OS scheduling and output delays still affect observed timing.
 
-Activity waits periodically check the stop flag. Shutdown broadcasts wake waiting threads, and all created threads are joined before synchronization objects are destroyed and allocated arrays are freed. Partial initialization failures clean up resources already created.
+Each activity records its monotonic start before logging and waits until that start plus its configured duration. This avoids adding a fresh full-duration sleep after logging. Waits shorten near the deadline, with a final polling window of at most 100 microseconds of remaining time; they periodically check the stop flag. This reduces avoidable delay but cannot prevent OS preemption or blocked output. Shutdown broadcasts wake waiting threads, and all created threads are joined before synchronization objects are destroyed and allocated arrays are freed. Partial initialization failures clean up resources already created.
 
 ### Log serialization
 
-`log_mutex` prevents messages from interleaving. Normal logging also checks the stop flag under `state_mutex`. The monitor sets that flag and prints burnout while holding the relevant locks, preventing subsequent normal action messages.
+`log_mutex` prevents messages from interleaving. Each action line is assembled in a fixed-size buffer and sent using `write`, including handling partial writes, so action output does not wait in a `printf` buffer when piped. An output-write failure stops normal activity; a slow or blocked output destination can still delay the program. Normal logging also checks the stop flag under `state_mutex`. The monitor sets that flag and prints burnout while holding the relevant locks, preventing subsequent normal action messages.
 
 ## Thread synchronization mechanisms
 
@@ -136,33 +136,67 @@ Activity waits periodically check the stop flag. Shutdown broadcasts wake waitin
 | `pthread_create` / `pthread_join` | Start coder and monitor threads; wait for them before cleanup |
 | `state_mutex` | Protect stop/start flags, deadline updates, and compilation-count updates and monitor reads |
 | `scheduler_mutex` | Protect the heap, request sequences, availability checks, reservation, and release |
-| Per-dongle `mutex` | Held by the owner from reservation through release |
+| Per-dongle `mutex` | Protect a short read or update of `in_use` and `available_at_us`; never held during compilation |
 | `log_mutex` | Serialize output |
 | `start_cond` | Hold workers and monitor until shared timestamps and initial requests are ready |
 | `scheduler_cond` | Notify waiting coders after scheduler changes and during shutdown |
 
 For example, the monitor reads compilation timestamps under the same `state_mutex` used to update them. It cannot observe an update halfway through. Similarly, a scheduler operation checks and reserves both dongles while holding `scheduler_mutex`, preventing two coders from claiming the same resource.
 
-When both are needed, scheduler operations acquire `scheduler_mutex` before `state_mutex`. Logging acquires `state_mutex` before `log_mutex`. The monitor releases `state_mutex` before calling the shutdown helper that acquires `scheduler_mutex`.
+Dongle state is accessed under `scheduler_mutex`, then one dongle mutex at a time; each dongle mutex is released before leaving the scheduler operation. The `in_use` flag reserves ownership throughout compilation. This avoids holding a dongle mutex and then acquiring `scheduler_mutex`, which previously produced a potential lock-order-inversion warning. When both are needed, scheduler operations acquire `scheduler_mutex` before `state_mutex`. Logging acquires `state_mutex` before `log_mutex`. The monitor releases `state_mutex` before calling the shutdown helper that acquires `scheduler_mutex`.
 
 Condition waits release their associated mutex while sleeping and reacquire it before returning. Shared predicates are checked again after waking. The startup event is implemented with a Boolean `started` flag and `start_cond`, not a separate custom event library.
 
-Elapsed-time calculations use `CLOCK_MONOTONIC`. Absolute deadlines passed to the default `pthread_cond_timedwait` use `CLOCK_REALTIME`; these are separate clock domains and are not directly subtracted from each other.
+Elapsed-time calculations use `CLOCK_MONOTONIC`. Cooldowns and activity durations are checked in microseconds; user arguments, burnout timestamps, and logs remain in milliseconds. Absolute deadlines passed to the default `pthread_cond_timedwait` use `CLOCK_REALTIME`; these are separate clock domains and are not directly subtracted from each other.
 
 ## Validation and current limitations
 
-Development checks included:
+Run the included Python 3 checks from the repository root:
 
-- After correcting startup-offset rounding: 40 runs with a 30-second timeout each produced 10/10 passes for 101 coders (`100 20 0 0 5 0 edf`), 10/10 for 201 coders with those timings, 10/10 for six coders (`650 200 100 100 5 50 edf`), and 9/10 for five coders with those latter timings. The remaining five-coder burnout shows that tight-deadline reliability still needs investigation; the rounding correction alone does not establish general EDF liveness.
+```sh
+python3 tests/check.py
+python3 tests/check.py --sanitizer thread
+python3 tests/check.py --sanitizer address
+python3 tests/check_resources.py
+python3 tests/check_logging.py
+python3 tests/check_edf_decisions.py
+python3 tests/check_edf_trace.py --runs 30
+python3 tests/check_timing.py
+norminette src include
+```
 
-- After switching to global completion: 24 normal runs and 14 ThreadSanitizer runs passed, with a 30-second timeout per run. Successful runs checked completed counters after thread joins, rather than relying only on compilation-start messages. ThreadSanitizer reported no data races in these runs.
-- Four focused monitor checks verified burnout after an individual target, continued execution while the global target is unmet, global completion, and zero-target success.
+The Python runners build temporary executables or test harnesses and leave source files unchanged. Each subprocess test has a 30-second timeout; reports are saved in the temporary directory printed by the runner. The timing runner uses the existing executable, so run `make` first. Sanitizer runs use generous deadlines because instrumentation changes execution timing.
 
-- 46 passing regression runs covering FIFO/EDF, varied coder counts, zero values, cooldowns, expected burnout, and repeated five- and six-coder cases.
-- Six instrumented runs checking request priority, exclusive dongle ownership, cooldown, compilation duration, and completion counts.
-- Six macOS `leaks --atExit` checks covering successful FIFO/EDF completion, burnout, zero target, and invalid input. Each had a 30-second timeout and reported zero leaks. macOS restricted detailed memory-content inspection.
+The behavior runner verifies completed counters after joining threads, not just compilation-start log counts. `check_resources.py` injects failure at each of the three project allocations and at the first/middle coder or monitor thread creation; it checks diagnostics, zero remaining project allocations, and termination. It also checks live piped output and 100 cooldown/ownership cycles. `check_logging.py` checks all five messages, maximum timestamp/ID values, forced partial writes, and a write failure. Fault-injection helpers exist only in the temporary harness and are not linked into the submitted executable.
 
-These checks used temporary builds and test scripts outside the repository. They are a record of tested behavior, not a bundled test suite or a guarantee for every execution. Allocation and thread-creation failure cleanup was reviewed, but failures were not artificially injected. ThreadSanitizer checks are described below; final Norm validation remains outstanding.
+Latest validation on macOS:
+
+| Check | Result |
+| --- | --- |
+| Norminette 3.3.60, `src` and `include` | All files passed |
+| Unchanged `make` | No relinking |
+| Behavior suite | 32/32 passed, including repeated 5/6/101/201-coder cases |
+| ThreadSanitizer, deadlock detection enabled | 20/20 passed; no data-race or lock-order-inversion reports |
+| AddressSanitizer | 20/20 passed; no invalid-access reports (separate from leak detection) |
+| Allocation/thread failure injection | 6/6 passed |
+| Live pipe and microsecond cooldown checks | Passed |
+| Log formatting, partial writes, and write-error handling | Passed |
+
+The 410 ms boundary case uses `4 410 200 100 100 5 0 edf`. Its nominal cycle consumes 400 ms, leaving only 10 ms for scheduling and execution overhead. An earlier failing log showed a coder entering debugging at 400 ms and refactoring at 512 ms, which leaves insufficient time for its 100 ms refactor before the 610 ms deadline. Because a coder requests its next dongles only after refactoring finishes, coder 2 could not yet submit its next request before its deadline. This establishes that the observed death was not a ready request being denied by EDF. The old log cannot distinguish the source of the phase delay (OS preemption, output/lock delay, or waiting overhead).
+
+After changing activity waits to absolute phase deadlines, an alternating comparison completed 15/15 old-build runs and 14/15 updated-build runs. The updated failure contains a timestamp jump from 901 ms to 249185 ms, consistent with system sleep or process suspension; it is recorded as a failure, not silently excluded. Successful updated runs had maximum logged compile-start gaps of 400–401 ms; the old build ranged up to 409 ms. This small, non-deterministic sample is not proof of a performance improvement or universal liveness. Injecting a 3 ms delay into every output write caused both builds to burn out, confirming that slow output remains a timing limitation. A subsequent updated-build run with idle sleep inhibited (`caffeinate -i` on macOS) completed 10/10 repetitions of the four-coder case. Each execution retained a 30-second timeout. Repeat the timing runner on the evaluation machine while it remains awake.
+
+A further investigation checked 49,152 four-coder eligibility decisions against an independent ring-based oracle: every pending-request subset, dongle busy mask, priority permutation, and both distinct deadlines and equal-deadline sequence ties. All matched. Thirty updated-build runs with per-worker in-memory tracing completed; all 656 observed grants respected resource availability and pending EDF priority. Traces are printed only after threads join. The longest observed noninitial request-to-grant interval was 4.677 ms, and the longest compile-start interval was 404.781 ms.
+
+A separate test deliberately requested a 12 ms pause after coder 2's first debug phase. The measured pause was about 15 ms; refactoring began at 515 ms and the coder burned out at 610 ms, without ever issuing its next dongle request. This reproduces the original failure mechanism without an EDF ordering violation. The evidence supports phase/execution delay as the explanation for that four-coder failure; it is not a proof of liveness for every configuration or a guarantee against OS/output stalls. `check_edf_trace.py` reports burnouts rather than hiding them, and its deliberately delayed run is expected to burn out.
+
+A second batch of 30 traced runs also completed, with extra tracing around sleep calls and logging. It recorded sleep overshoot up to 7.551 ms, with all four coders affected around the same instant. However, a separate batch using the ordinary, uninstrumented executable completed only 8/10 runs: one failure jumped from 1100 ms to 132977 ms, and the other had no normal action output between 300 ms and burnout at 410 ms. Idle-sleep inhibition does not prevent explicit sleep, process suspension, or scheduling delays. Tracing itself can change scheduling; successful traced runs do not establish that the normal executable will always meet this tight boundary. No further production scheduling change was made during this investigation because no incorrect four-coder arbitration decision was found.
+
+
+The subject encourages test programs but says they need not be submitted and are not graded. The optional `tests/` scripts are useful during the defence, are excluded from the Makefile's source list, and generate their C harnesses only in temporary directories. Do not submit generated test binaries or temporary logs.
+
+
+FIFO retains actual request-arrival ordering. Its initial requests are not rearranged into odd/even groups to improve benchmark results. Only EDF uses the explicitly described initial equal-deadline ordering. The subject's feasible-parameter liveness requirement applies to EDF.
 
 Completion is checked globally under `state_mutex`. If all coders have reached the target, the monitor ends the simulation successfully; otherwise it checks every coder for burnout, including coders already at their individual target. Internal completion counters saturate at the required target to avoid overflow while coders continue working. Consequently, action logs may contain more compilation starts than the target, and a final in-progress compilation can be interrupted by shutdown. A compilation-start log alone does not prove that the compilation completed.
 
@@ -176,6 +210,6 @@ Completion is checked globally under `state_mutex`. If all coders have reached t
 
 ### AI use
 
-OpenAI Codex was used to explain the subject and threading concepts; review parsing, initialization, header declarations, and cleanup; provide code suggestions; and help create the initial `main` and Makefile. It also helped diagnose scheduling failures, implemented the approved EDF startup-order and odd-count-spacing changes, created and ran temporary regression and leak checks, and drafted this README from the source code and subject.
+OpenAI Codex was used to explain the subject and threading concepts; review parsing, initialization, header declarations, and cleanup; provide code suggestions; and help create the initial `main` and Makefile. It also helped diagnose scheduling failures, implemented the approved EDF startup-order and odd-count-spacing changes, created and ran regression, sanitizer, fault-injection, and leak checks, implemented the approved mutex-lifetime, logging, and timing corrections, helped resolve Norm violations, and drafted this README from the source code and subject.
 
 AI assistance included code generation and edits, not only proofreading. Its output and reported tests do not replace understanding the implementation, checking the subject, or peer review.

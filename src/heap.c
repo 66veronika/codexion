@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   heap.c                                             :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/27 12:00:00 by vskopova          #+#    #+#             */
+/*   Updated: 2026/12/27 12:00:00 by vskopova         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "codexion.h"
 
 int	init_heap(t_data *data)
@@ -39,25 +51,4 @@ int	heap_push(t_data *data, t_request request)
 		i = parent;
 	}
 	return (0);
-}
-int	heap_pop(t_data *data, t_request *request)
-{
-	if (data->heap.size == 0)
-		return (1);
-	*request = data->heap.requests[0];
-	data->heap.size--;
-	if (data->heap.size > 0)
-	{
-		data->heap.requests[0]
-			= data->heap.requests[data->heap.size];
-		heap_sift_down(data, 0);
-	}
-	return (0);
-}
-
-t_request	*heap_peek(t_data *data)
-{
-	if (data->heap.size == 0)
-		return (NULL);
-	return (&data->heap.requests[0]);
 }
