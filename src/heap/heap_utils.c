@@ -27,7 +27,11 @@ int	request_has_priority(t_data *data, t_request *a, t_request *b)
 void	heap_swap(t_request *a, t_request *b)
 {
 	t_request	temp;
+	int			index;
 
+	index = a->coder->heap_index;
+	a->coder->heap_index = b->coder->heap_index;
+	b->coder->heap_index = index;
 	temp = *a;
 	*a = *b;
 	*b = temp;

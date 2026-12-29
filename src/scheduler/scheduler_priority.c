@@ -25,20 +25,25 @@ static int	share_dongles(t_coder *a, t_coder *b)
 	return (0);
 }
 
-int	has_conflicting_priority(t_data *data, t_request *request)
+/* Descendants cannot outrank their root, so lower-priority branches stop. */
+static int	branch_has_priority(t_data *data, t_request *request, int i)
 {
-	int			i;
 	t_request	*other;
 
-	i = 0;
-	while (i < data->heap.size)
-	{
-		other = &data->heap.requests[i];
-		if (other != request
-			&& share_dongles(other->coder, request->coder)
-			&& request_has_priority(data, other, request))
-			return (1);
-		i++;
-	}
-	return (0);
+	if (i >= data->heap.size)
+		return (0);
+	other = &data->heap.requests[i];
+	if (!request_has_priority(data, other, request))
+		return (0);
+	if (share_dongles(other->coder, request->coder))
+		return (1);
+	if (i >= data->heap.size / 2)
+		return (0);
+	return (branch_has_priority(data, request, 2 * i + 1)
+		|| branch_has_priority(data, request, 2 * i + 2));
+}
+
+int	has_conflicting_priority(t_data *data, t_request *request)
+{
+	return (branch_has_priority(data, request, 0));
 }

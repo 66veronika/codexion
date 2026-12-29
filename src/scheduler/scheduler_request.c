@@ -52,7 +52,6 @@ static void	grant_request(t_coder *coder)
 	data = coder->data;
 	heap_remove(data, heap_find(data, coder));
 	reserve_dongles(coder);
-	pthread_cond_broadcast(&data->scheduler_cond);
 }
 
 int	acquire_dongles(t_coder *coder)
@@ -67,7 +66,6 @@ int	acquire_dongles(t_coder *coder)
 		pthread_mutex_unlock(&data->scheduler_mutex);
 		return (1);
 	}
-	pthread_cond_broadcast(&data->scheduler_cond);
 	while (!simulation_stopped(data))
 	{
 		if (is_coder_turn(coder))

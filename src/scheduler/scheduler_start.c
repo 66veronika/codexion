@@ -38,7 +38,7 @@ void	prepare_initial_requests(t_data *data)
 }
 
 /* Space initial odd-ring grants; later requests use normal EDF arbitration. */
-int	initial_request_ready(t_data *data, t_request *request)
+long	initial_request_wait(t_data *data, t_request *request)
 {
 	long	slots;
 	long	spacing;
@@ -47,9 +47,17 @@ int	initial_request_ready(t_data *data, t_request *request)
 	if (data->scheduler != EDF || data->number_of_coders < 3
 		|| data->number_of_coders % 2 == 0
 		|| request->sequence >= data->number_of_coders)
-		return (1);
+		return (0);
 	slots = data->number_of_coders / 2;
 	spacing = (long)data->time_to_compile + data->dongle_cooldown;
 	offset = (request->sequence * spacing + slots - 1) / slots;
-	return (get_time_ms() - data->start_time >= offset);
+	offset -= get_time_ms() - data->start_time;
+	if (offset > 0)
+		return (offset);
+	return (0);
+}
+
+int	initial_request_ready(t_data *data, t_request *request)
+{
+	return (initial_request_wait(data, request) == 0);
 }

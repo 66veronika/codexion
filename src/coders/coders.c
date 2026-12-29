@@ -1,50 +1,36 @@
 /* ************************************************************************** */
 /*                                                                            */
 /*                                                        :::      ::::::::   */
-/*   init.c                                             :+:      :+:    :+:   */
+/*   coders.c                                           :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
 /*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/27 12:00:00 by vskopova          #+#    #+#             */
-/*   Updated: 2026/12/27 12:00:00 by vskopova         ###   ########.fr       */
+/*   Created: 2026/11/17 17:04:45 by vskopova          #+#    #+#             */
+/*   Updated: 2026/12/04 17:56:03 by veronikasko      ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-int	init_all(t_data *data)
+int	init_coders(t_data *data)
 {
+	int	i;
+
 	if ((size_t)data->number_of_coders > (size_t)-1
 		/ (sizeof(t_coder) + sizeof(t_dongle) + sizeof(t_request)))
 		return (1);
-	if (init_coders(data) != 0)
+	data->coders = malloc(sizeof(t_coder) * data->number_of_coders);
+	if (!data->coders)
 		return (1);
-	if (init_dongles(data) != 0)
+	i = 0;
+	while (i < data->number_of_coders)
 	{
-		free(data->coders);
-		return (1);
+		data->coders[i].id = i + 1;
+		data->coders[i].compiles_done = 0;
+		data->coders[i].heap_index = -1;
+		data->coders[i].last_compile_start = 0;
+		data->coders[i].data = data;
+		i++;
 	}
-	if (init_simulation(data) != 0)
-	{
-		cleanup_dongles(data);
-		free(data->coders);
-		return (1);
-	}
-	if (init_scheduler(data) != 0)
-	{
-		cleanup_simulation(data);
-		cleanup_dongles(data);
-		free(data->coders);
-		return (1);
-	}
-	assign_dongles(data);
 	return (0);
-}
-
-void	cleanup_all(t_data *data)
-{
-	cleanup_scheduler(data);
-	cleanup_simulation(data);
-	cleanup_dongles(data);
-	free(data->coders);
 }

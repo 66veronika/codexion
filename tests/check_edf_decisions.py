@@ -8,7 +8,7 @@ from check_edf_trace import ROOT, run
 root = Path(tempfile.mkdtemp(prefix='codexion-edf-decisions-'))
 shutil.copytree(ROOT / 'src', root / 'src')
 shutil.copytree(ROOT / 'include', root / 'include')
-source = root / 'src/scheduler_request.c'
+source = root / 'src/scheduler/scheduler_request.c'
 with source.open('a') as f:
     f.write('\nint test_turn(t_coder *c) { return is_coder_turn(c); }\n')
 helper = root / 'test.c'
@@ -69,7 +69,7 @@ int main(void)
 exe = root / 'test'
 code, out, err = run(['cc', '-Wall', '-Wextra', '-Werror', '-pthread',
                      '-I' + str(root / 'include'),
-                     *[str(p) for p in sorted((root / 'src').glob('*.c'))
+                     *[str(p) for p in sorted((root / 'src').rglob('*.c'))
                        if p.name != 'main.c'], str(helper), '-o', str(exe)])
 assert code == 0, out + err
 code, out, err = run([str(exe)])

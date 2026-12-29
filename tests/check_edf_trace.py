@@ -47,11 +47,11 @@ def build(root):
                 'void trace_grant(t_coder *);\n'
                 'void trace_dump(t_data *);\n'
                 'void trace_delay(t_coder *);\n')
-    replace(root / 'src/coders.c', '\t\tdata->coders[i].id = i + 1;',
+    replace(root / 'src/coders/coders.c', '\t\tdata->coders[i].id = i + 1;',
             '\t\tdata->coders[i].trace_n = 0;\n\t\tdata->coders[i].id = i + 1;')
-    replace(root / 'src/init.c', 'void\tcleanup_all(t_data *data)\n{',
+    replace(root / 'src/simulation/init.c', 'void\tcleanup_all(t_data *data)\n{',
             'void\tcleanup_all(t_data *data)\n{\n\ttrace_dump(data);')
-    coder = root / 'src/coder.c'
+    coder = root / 'src/coders/coder.c'
     replace(coder, '\tlog_action(coder, "has taken a dongle");\n\tlog_action',
             '\ttrace_event(coder, \'C\', start);\n\tlog_action(coder, "has taken a dongle");\n\tlog_action')
     replace(coder, '\tif (result == 0)\n', '\ttrace_event(coder, \'c\', result);\n\tif (result == 0)\n')
@@ -66,7 +66,7 @@ def build(root):
     replace(header, 'simulation_sleep_until(t_data *data, long deadline)',
             'simulation_sleep_until(t_coder *coder, long deadline)')
     replace(coder, 'simulation_sleep_until(data,', 'simulation_sleep_until(coder,')
-    timing = root / 'src/timing.c'
+    timing = root / 'src/utils/timing.c'
     replace(timing, 'simulation_sleep_until(t_data *data, long deadline)',
             'simulation_sleep_until(t_coder *coder, long deadline)')
     replace(timing, '\tlong\tremaining;',
@@ -79,19 +79,19 @@ def build(root):
             "\t\t\tif (elapsed > delay + 2000) trace_event(coder, 'O', elapsed - delay);")
     replace(timing, '\treturn (1);\n}\n\nint\tupdate_compile_time',
             "\ttrace_event(coder, 'X', deadline);\n\treturn (1);\n}\n\nint\tupdate_compile_time")
-    logger = root / 'src/log.c'
+    logger = root / 'src/utils/log.c'
     replace(logger, '\tdata = coder->data;',
             "\ttrace_event(coder, 'L', 0);\n\tdata = coder->data;")
     replace(logger, '\tpthread_mutex_unlock(&data->state_mutex);',
             "\tpthread_mutex_unlock(&data->state_mutex);\n\ttrace_event(coder, 'l', 0);")
-    scheduler = root / 'src/scheduler_request.c'
+    scheduler = root / 'src/scheduler/scheduler_request.c'
     replace(scheduler, '\tpthread_mutex_lock(&data->scheduler_mutex);',
             '\ttrace_event(coder, \'Q\', 0);\n\tpthread_mutex_lock(&data->scheduler_mutex);\n\ttrace_event(coder, \'K\', 0);')
     replace(scheduler, '\treturn (heap_push(data, request));',
             '\ttrace_event(coder, \'E\', request.deadline * 1000);\n\treturn (heap_push(data, request));')
     replace(scheduler, '\theap_remove(data, heap_find(data, coder));',
             '\ttrace_grant(coder);\n\theap_remove(data, heap_find(data, coder));')
-    replace(root / 'src/dongle_access.c', '\tpthread_cond_broadcast(&data->scheduler_cond);',
+    replace(root / 'src/dongles/dongle_access.c', '\tpthread_cond_broadcast(&data->scheduler_cond);',
             '\ttrace_event(coder, \'R\', available);\n\tpthread_cond_broadcast(&data->scheduler_cond);')
     helper = root / 'trace.c'
     helper.write_text(r'''
@@ -155,7 +155,7 @@ void trace_dump(t_data *d)
     exe = root / 'codexion'
     code, out, err = run(['cc', '-Wall', '-Wextra', '-Werror', '-pthread',
                          '-I' + str(root / 'include'),
-                         *map(str, sorted((root / 'src').glob('*.c'))),
+                         *map(str, sorted((root / 'src').rglob('*.c'))),
                          str(helper), '-o', str(exe)])
     assert code == 0, out + err
     return exe

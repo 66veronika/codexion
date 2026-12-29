@@ -23,7 +23,7 @@ int main(void)
     return (0);
 }
 ''')
-p=subprocess.run(['cc','-Wall','-Wextra','-Werror','-pthread','-Iinclude','-Dwrite=test_write','src/log.c',str(r/'test.c'),'-o',str(r/'test')],capture_output=True,text=True,timeout=30);assert p.returncode==0,p.stderr
+p=subprocess.run(['cc','-Wall','-Wextra','-Werror','-pthread','-Iinclude','-Dwrite=test_write','src/utils/log.c',str(r/'test.c'),'-o',str(r/'test')],capture_output=True,text=True,timeout=30);assert p.returncode==0,p.stderr
 p=subprocess.run([str(r/'test')],capture_output=True,text=True,timeout=30);assert p.returncode==0,p.stderr
 expected=[]
 for m in ['has taken a dongle','is compiling','is debugging','is refactoring','burned out']:expected.extend(['0 1 '+m,'9223372036854775807 2147483647 '+m])

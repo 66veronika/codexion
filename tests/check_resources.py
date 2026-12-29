@@ -45,7 +45,7 @@ __attribute__((destructor)) static void report(void)
     assert(outstanding == 0);
 }
 ''')
-sources=list(map(str,Path('src').glob('*.c')))
+sources=list(map(str,Path('src').rglob('*.c')))
 cmd=['cc','-g','-pthread','-Iinclude','-Dmalloc=test_malloc','-Dfree=test_free','-Dpthread_create=test_pthread_create',*sources,str(r/'faults.c'),'-o',str(r/'faults')]
 c,o,e=run(cmd);assert c==0,e
 for kind,values in [('FAIL_ALLOC',[1,2,3]),('FAIL_THREAD',[1,3,5])]:

@@ -53,6 +53,24 @@ static void	add_us(struct timespec *ts, long us)
 	}
 }
 
+static long	get_request_wait(t_coder *coder)
+{
+	long	delay;
+	long	startup;
+	int		i;
+
+	delay = get_cooldown_wait(coder);
+	i = heap_find(coder->data, coder);
+	if (i >= 0)
+	{
+		startup = initial_request_wait(coder->data,
+				&coder->data->heap.requests[i]) * 1000;
+		if (startup > delay)
+			delay = startup;
+	}
+	return (delay);
+}
+
 void	wait_for_turn(t_coder *coder)
 {
 	t_data			*data;
@@ -60,8 +78,13 @@ void	wait_for_turn(t_coder *coder)
 	long			delay;
 
 	data = coder->data;
-	delay = get_cooldown_wait(coder);
+	delay = get_request_wait(coder);
 	if (delay == 0)
+	{
+		pthread_cond_wait(&data->scheduler_cond, &data->scheduler_mutex);
+		return ;
+	}
+	if (delay > 1000)
 		delay = 1000;
 	clock_gettime(CLOCK_REALTIME, &timeout);
 	add_us(&timeout, delay);

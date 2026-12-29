@@ -30,7 +30,7 @@ def build(directory, sanitizer):
     shutil.copytree(ROOT / 'src', directory / 'src')
     shutil.copytree(ROOT / 'include', directory / 'include')
     # Inspect completed counters only after all threads have been joined.
-    source = directory / 'src/init.c'
+    source = directory / 'src/simulation/init.c'
     text = source.read_text()
     marker = 'void\tcleanup_all(t_data *data)\n{'
     assert marker in text, 'Update test instrumentation for cleanup_all'
@@ -45,7 +45,7 @@ def build(directory, sanitizer):
     if sanitizer:
         flags += ['-O1', '-fsanitize=' + sanitizer]
     command = ['cc', *flags, '-I' + str(directory / 'include'),
-               *map(str, sorted((directory / 'src').glob('*.c'))),
+               *map(str, sorted((directory / 'src').rglob('*.c'))),
                '-o', str(directory / 'codexion')]
     code, out, err = execute(command)
     assert code == 0, out + err
@@ -71,8 +71,10 @@ def cases(sanitizer):
                 yield f'EDF-tight-{count}-{attempt + 1}', args, False
 
 
-def check(executable, args, expect_death, env):
+def check(executable, args, expect_death, env, log_path=None):
     code, out, err = execute([str(executable), *map(str, args)], env)
+    if log_path is not None:
+        log_path.write_text(out + '\n' + err)
     assert code == 0, f'exit {code}: {err}'
     assert not any(word in err for word in
                    ('ThreadSanitizer', 'AddressSanitizer', 'runtime error:')), err
@@ -106,7 +108,8 @@ def main():
     for name, args, death in cases(options.sanitizer):
         total += 1
         try:
-            out, err = check(executable, args, death, env)
+            out, err = check(executable, args, death, env,
+                            directory / (name + '.log'))
             (directory / (name + '.log')).write_text(out + '\n' + err)
             print('PASS', name, flush=True)
         except AssertionError as error:

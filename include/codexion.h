@@ -41,6 +41,7 @@ typedef struct s_coder
 {
 	int			id;
 	int			compiles_done;
+	int			heap_index;
 	long		last_compile_start;
 	pthread_t	thread;
 	t_data		*data;
@@ -126,6 +127,7 @@ int		has_conflicting_priority(t_data *data, t_request *request);
 void	wait_for_turn(t_coder *coder);
 void	prepare_initial_requests(t_data *data);
 int		initial_request_ready(t_data *data, t_request *request);
+long	initial_request_wait(t_data *data, t_request *request);
 
 long	get_time_us(void);
 void	set_dongle_state(t_dongle *dongle, int in_use, long available);

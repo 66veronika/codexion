@@ -39,6 +39,7 @@ int	heap_push(t_data *data, t_request request)
 		return (1);
 	i = data->heap.size;
 	data->heap.requests[i] = request;
+	request.coder->heap_index = i;
 	data->heap.size++;
 	while (i > 0)
 	{

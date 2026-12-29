@@ -1,7 +1,7 @@
 /* ************************************************************************** */
 /*                                                                            */
 /*                                                        :::      ::::::::   */
-/*   heap_remove.c                                      :+:      :+:    :+:   */
+/*   init.c                                             :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
 /*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
@@ -12,49 +12,36 @@
 
 #include "codexion.h"
 
-int	heap_find(t_data *data, t_coder *coder)
+int	init_all(t_data *data)
 {
-	int	i;
-
-	i = 0;
-	while (i < data->heap.size)
+	if (init_coders(data) != 0)
+		return (1);
+	if (init_dongles(data) != 0)
 	{
-		if (data->heap.requests[i].coder == coder)
-			return (i);
-		i++;
+		free(data->coders);
+		return (1);
 	}
-	return (-1);
+	if (init_simulation(data) != 0)
+	{
+		cleanup_dongles(data);
+		free(data->coders);
+		return (1);
+	}
+	if (init_scheduler(data) != 0)
+	{
+		cleanup_simulation(data);
+		cleanup_dongles(data);
+		free(data->coders);
+		return (1);
+	}
+	assign_dongles(data);
+	return (0);
 }
 
-static void	heap_sift_up(t_data *data, int i)
+void	cleanup_all(t_data *data)
 {
-	int			parent;
-	t_request	*r;
-
-	r = data->heap.requests;
-	while (i > 0)
-	{
-		parent = (i - 1) / 2;
-		if (!request_has_priority(data, &r[i], &r[parent]))
-			break ;
-		heap_swap(&r[i], &r[parent]);
-		i = parent;
-	}
-}
-
-void	heap_remove(t_data *data, int i)
-{
-	t_request	*r;
-
-	if (i < 0 || i >= data->heap.size)
-		return ;
-	r = data->heap.requests;
-	data->heap.size--;
-	if (i == data->heap.size)
-		return ;
-	r[i] = r[data->heap.size];
-	if (i > 0 && request_has_priority(data, &r[i], &r[(i - 1) / 2]))
-		heap_sift_up(data, i);
-	else
-		heap_sift_down(data, i);
+	cleanup_scheduler(data);
+	cleanup_simulation(data);
+	cleanup_dongles(data);
+	free(data->coders);
 }
