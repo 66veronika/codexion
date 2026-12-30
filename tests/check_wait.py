@@ -14,12 +14,12 @@ helper = root / 'test.c'
 helper.write_text(r'''
 #undef clock_gettime
 #undef pthread_cond_wait
-#undef pthread_cond_timedwait
+#undef usleep
 #include "codexion.h"
 #include <assert.h>
 void test_wait_for_dongles(t_coder *c);
 static long now_us = 1000000;
-static int waits, timed_waits;
+static int waits, sleeps;
 int test_clock_gettime(clockid_t clock, struct timespec *ts)
 {
     (void)clock;
@@ -33,13 +33,10 @@ int test_wait(pthread_cond_t *condition, pthread_mutex_t *mutex)
     waits++;
     return 0;
 }
-int test_timedwait(pthread_cond_t *condition, pthread_mutex_t *mutex,
-                  const struct timespec *timeout)
+int test_usleep(useconds_t usec)
 {
-    (void)condition; (void)mutex;
-    assert(timeout->tv_sec * 1000000 + timeout->tv_nsec / 1000
-        == now_us + 1000);
-    timed_waits++;
+    assert(usec == 500);
+    sleeps++;
     return 0;
 }
 int main(void)
@@ -63,16 +60,16 @@ int main(void)
     now_us += 60001;
     test_wait_for_dongles(&d.coders[1]);
     assert(can_take_dongles(&d.coders[1], get_time_us()));
-    assert(waits == 0 && timed_waits == 1);
+    assert(waits == 0 && sleeps == 1);
     d.coders[0].left->in_use = 1;
     d.coders[0].right->in_use = 1;
     test_wait_for_dongles(&d.coders[1]);
-    assert(waits == 1 && timed_waits == 1);
+    assert(waits == 1 && sleeps == 1);
     pthread_mutex_unlock(&d.mutex);
     release_dongles(&d.coders[0]);
     pthread_mutex_lock(&d.mutex);
     test_wait_for_dongles(&d.coders[1]);
-    assert(waits == 1 && timed_waits == 2);
+    assert(waits == 1 && sleeps == 2);
     for (i = 0; i < 5; i++) {
         d.dongles[i].in_use = 0;
         d.dongles[i].available_at_us = 0;
@@ -82,7 +79,7 @@ int main(void)
     now_us += 60000;
     test_wait_for_dongles(&d.coders[1]);
     assert(can_take_dongles(&d.coders[1], get_time_us()));
-    assert(waits == 1 && timed_waits == 3);
+    assert(waits == 1 && sleeps == 3);
     pthread_mutex_unlock(&d.mutex);
     cleanup_data(&d);
     return 0;
@@ -93,11 +90,11 @@ code, out, err = execute(['cc', '-Wall', '-Wextra', '-Werror', '-pthread',
                           '-I' + str(root / 'include'),
                           '-Dclock_gettime=test_clock_gettime',
                           '-Dpthread_cond_wait=test_wait',
-                          '-Dpthread_cond_timedwait=test_timedwait',
+                          '-Dusleep=test_usleep',
                           *[str(p) for p in (root / 'src').rglob('*.c') if p.name != 'main.c'],
                           str(helper), '-o', str(exe)])
 assert code == 0, out + err
 code, out, err = execute([str(exe)])
 assert code == 0, out + err
-print('PASS: cooldown/startup expiry use a 1 ms timer; only occupied resources use a release-notification wait')
+print('PASS: cooldown/startup expiry use a 500 us sleep; only occupied resources use pthread_cond_wait')
 print('Reports:', root)

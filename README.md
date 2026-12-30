@@ -92,7 +92,7 @@ Before the start barrier opens, initial requests are queued in odd-then-even cod
 
 On release, each dongle records `available_at_us = now + cooldown_us` (+1 us guard when `cooldown > 0`). While waiting in `acquire_dongles`:
 - If either dongle is currently `in_use`, the coder sleeps in `pthread_cond_wait` until a release or stop broadcast.
-- If both dongles are free (waiting on cooldown, startup stagger, or neighbor priority), the coder sleeps in `pthread_cond_timedwait` for 1 ms so time-based readiness is never missed.
+- If both dongles are free (waiting on cooldown, startup stagger, or neighbor priority), the coder releases `data->mutex`, sleeps 500 us, and re-acquires `data->mutex` to re-check readiness.
 
 ### Burnout detection and log serialization
 
@@ -113,8 +113,11 @@ Lock ordering is strictly `data->mutex` -> `dongle->mutex` (one dongle at a time
 
 - **Codexion subject (42 curriculum)**
 - [Operating Systems: Three Easy Pieces](https://pages.cs.wisc.edu/~remzi/OSTEP/) — threads, mutexes, and condition variables
-- POSIX manuals: `pthread_create`, `pthread_join`, `pthread_mutex_lock`, `pthread_cond_wait`, `pthread_cond_timedwait`, `clock_gettime`
+- POSIX manuals: `pthread_create`, `pthread_join`, `pthread_mutex_lock`, `pthread_cond_wait`, `clock_gettime`
 
 ### AI use
 
-AI assistance was used during development, debugging, simplification of the project architecture, writing test scripts, and drafting this README.
+AI assistance was used for:
+- Reviewing argument parsing (`src/parse.c`), initialization/cleanup (`src/init.c`), and POSIX thread synchronization (`src/scheduler.c`, `src/dongles.c`, `src/monitor.c`).
+- Diagnosing concurrency bugs (odd-ring cooldown contention, wait-expiry edge cases, and lock ordering) and simplifying the codebase structure and custom 2-entry min-heap (`src/heap.c`).
+- Writing verification test scripts (`tests/`) and drafting this `README.md`.

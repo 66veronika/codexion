@@ -6,7 +6,7 @@
 /*   By: veronikaskopova <veronikaskopova@studen    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/27 12:00:00 by vskopova          #+#    #+#             */
-/*   Updated: 2026/12/30 18:00:00 by veronikasko      ###   ########.fr       */
+/*   Updated: 2026/12/30 20:12:34 by veronikasko      ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -61,21 +61,14 @@ static int	dongles_busy(t_coder *coder)
 
 static void	wait_for_dongles(t_coder *coder)
 {
-	struct timespec	ts;
-
 	if (dongles_busy(coder))
 	{
 		pthread_cond_wait(&coder->data->cond, &coder->data->mutex);
 		return ;
 	}
-	clock_gettime(CLOCK_REALTIME, &ts);
-	ts.tv_nsec += 1000000L;
-	if (ts.tv_nsec >= 1000000000L)
-	{
-		ts.tv_sec++;
-		ts.tv_nsec -= 1000000000L;
-	}
-	pthread_cond_timedwait(&coder->data->cond, &coder->data->mutex, &ts);
+	pthread_mutex_unlock(&coder->data->mutex);
+	usleep(500);
+	pthread_mutex_lock(&coder->data->mutex);
 }
 
 int	acquire_dongles(t_coder *coder, long *start_us)
