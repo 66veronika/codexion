@@ -21,7 +21,7 @@ int main(void)
 }
 ''')
 p = subprocess.run(['cc', '-Wall', '-Wextra', '-Werror', '-pthread', '-Iinclude',
-                    'src/utils.c', str(r / 'test.c'), '-o', str(r / 'test')],
+                    'src/utils.c', 'src/monitor.c', str(r / 'test.c'), '-o', str(r / 'test')],
                    capture_output=True, text=True, timeout=30)
 assert p.returncode == 0, p.stderr
 p = subprocess.run([str(r / 'test')], capture_output=True, text=True, timeout=30)

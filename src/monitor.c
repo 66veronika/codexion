@@ -24,6 +24,16 @@ int	wait_for_start(t_data *data)
 	return (stopped);
 }
 
+int	is_stopped(t_data *data)
+{
+	int	stopped;
+
+	pthread_mutex_lock(&data->mutex);
+	stopped = data->stopped;
+	pthread_mutex_unlock(&data->mutex);
+	return (stopped);
+}
+
 static int	all_finished(t_data *data)
 {
 	int	i;

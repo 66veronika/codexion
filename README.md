@@ -96,7 +96,7 @@ On release, each dongle records `available_at_us = now + cooldown_us` (+1 us gua
 
 ### Burnout detection and log serialization
 
-All internal timestamps use monotonic microseconds (`CLOCK_MONOTONIC`) and convert to elapsed milliseconds only when printing. The monitor checks global completion and burnout every 500 us under `data->mutex`. Because `data->mutex` also serializes `printf` + `fflush(stdout)`, no normal log can appear after `burned out`, and each compilation's three lines (`has taken a dongle` x2 + `is compiling`) always print consecutively.
+All internal timestamps use monotonic microseconds (`CLOCK_MONOTONIC`) and convert to elapsed milliseconds only when printing. The monitor checks global completion and burnout every 500 us under `data->mutex`. Because `data->mutex` also serializes `write` to `STDOUT_FILENO`, no normal log can appear after `burned out`, and each compilation's three lines (`has taken a dongle` x2 + `is compiling`) always print consecutively.
 
 ## Thread synchronization mechanisms
 
