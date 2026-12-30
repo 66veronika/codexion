@@ -24,18 +24,11 @@ def main():
     if args.compare_startup:
         altered = root / 'no-startup-spacing'
         shutil.copytree(current, altered)
-        source = altered / 'src/scheduler/scheduler_start.c'
+        source = altered / 'src/scheduler.c'
         text = source.read_text()
-        begin = text.index('long\tinitial_request_wait')
-        end = text.index('\nint\tinitial_request_ready', begin)
-        source.write_text(text[:begin] + '''long initial_request_wait(t_data *data,
-                t_request *request)
-{
-    (void)data;
-    (void)request;
-    return (0);
-}
-''' + text[end:])
+        source.write_text(text.replace(
+            'if (data->num_coders % 2 == 1)\n\t\t\toffset = (data->next_sequence * spacing + slots - 1) / slots;',
+            '(void)slots;\n\t\t(void)spacing;'))
         altered_exe = altered / 'codexion'
         code, out, err = execute(['cc', '-Wall', '-Wextra', '-Werror', '-pthread',
                                  '-I' + str(altered / 'include'),

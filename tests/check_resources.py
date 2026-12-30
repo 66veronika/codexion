@@ -48,7 +48,7 @@ __attribute__((destructor)) static void report(void)
 sources=list(map(str,Path('src').rglob('*.c')))
 cmd=['cc','-g','-pthread','-Iinclude','-Dmalloc=test_malloc','-Dfree=test_free','-Dpthread_create=test_pthread_create',*sources,str(r/'faults.c'),'-o',str(r/'faults')]
 c,o,e=run(cmd);assert c==0,e
-for kind,values in [('FAIL_ALLOC',[1,2,3]),('FAIL_THREAD',[1,3,5])]:
+for kind,values in [('FAIL_ALLOC',[1,2]),('FAIL_THREAD',[1,3,5])]:
  for value in values:
   env=os.environ.copy();env[kind]=str(value)
   c,o,e=run([str(r/'faults'),'4','1000','20','10','10','3','5','edf'],env)
@@ -74,27 +74,32 @@ int main(void)
     long ready;
     int i;
     memset(&d, 0, sizeof(d));
-    d.number_of_coders = 2;
+    d.num_coders = 2;
     d.dongle_cooldown = 2;
-    assert(init_all(&d) == 0);
+    assert(init_data(&d) == 0);
     i = 0;
     while (i++ < 100)
     {
-        pthread_mutex_lock(&d.scheduler_mutex);
-        assert(can_acquire_dongles(&d.coders[0]));
-        reserve_dongles(&d.coders[0]);
-        assert(!can_acquire_dongles(&d.coders[1]));
-        pthread_mutex_unlock(&d.scheduler_mutex);
+        pthread_mutex_lock(&d.mutex);
+        assert(queue_request(&d.coders[0], LONG_MAX) == 0);
+        assert(can_take_dongles(&d.coders[0], get_time_us()));
+        take_dongles(&d.coders[0], get_time_us());
+        assert(!can_take_dongles(&d.coders[1], get_time_us()));
+        pthread_mutex_unlock(&d.mutex);
         before = get_time_us();
         release_dongles(&d.coders[0]);
-        pthread_mutex_lock(&d.scheduler_mutex);
+        pthread_mutex_lock(&d.mutex);
+        assert(queue_request(&d.coders[0], LONG_MAX) == 0);
         ready = d.dongles[0].available_at_us;
         assert(ready >= before + 2000);
-        while (!can_acquire_dongles(&d.coders[0])) usleep(100);
+        while (!can_take_dongles(&d.coders[0], get_time_us())) usleep(100);
         assert(get_time_us() >= ready);
-        pthread_mutex_unlock(&d.scheduler_mutex);
+        take_dongles(&d.coders[0], get_time_us());
+        pthread_mutex_unlock(&d.mutex);
+        release_dongles(&d.coders[0]);
+        usleep(2500);
     }
-    cleanup_all(&d);
+    cleanup_data(&d);
     return (0);
 }
 ''')

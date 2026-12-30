@@ -30,13 +30,13 @@ def build(directory, sanitizer):
     shutil.copytree(ROOT / 'src', directory / 'src')
     shutil.copytree(ROOT / 'include', directory / 'include')
     # Inspect completed counters only after all threads have been joined.
-    source = directory / 'src/simulation/init.c'
+    source = directory / 'src/init.c'
     text = source.read_text()
-    marker = 'void\tcleanup_all(t_data *data)\n{'
-    assert marker in text, 'Update test instrumentation for cleanup_all'
+    marker = 'void\tcleanup_data(t_data *data)\n{'
+    assert marker in text, 'Update test instrumentation for cleanup_data'
     text = text.replace(marker, marker + '''
     int test_i;
-    for (test_i = 0; test_i < data->number_of_coders; test_i++)
+    for (test_i = 0; test_i < data->num_coders; test_i++)
         fprintf(stderr, "TEST_COUNT %d %d\\n", test_i + 1,
             data->coders[test_i].compiles_done);
 ''')
