@@ -68,3 +68,23 @@ void	log_action(t_coder *coder, char *message)
 	}
 	pthread_mutex_unlock(&data->state_mutex);
 }
+
+void	log_compile(t_coder *coder)
+{
+	t_data	*data;
+	long	now;
+
+	data = coder->data;
+	pthread_mutex_lock(&data->state_mutex);
+	if (!data->stopped)
+	{
+		pthread_mutex_lock(&data->log_mutex);
+		now = get_time_ms() - data->start_time;
+		if (write_log(now, coder->id, "has taken a dongle")
+			|| write_log(now, coder->id, "has taken a dongle")
+			|| write_log(now, coder->id, "is compiling"))
+			data->stopped = 1;
+		pthread_mutex_unlock(&data->log_mutex);
+	}
+	pthread_mutex_unlock(&data->state_mutex);
+}

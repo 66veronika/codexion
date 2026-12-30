@@ -30,21 +30,21 @@ static void	enqueue_group(t_data *data, int i)
 
 void	prepare_initial_requests(t_data *data)
 {
-	if (data->scheduler != EDF || data->number_of_coders == 1
+	if (data->number_of_coders == 1
 		|| data->number_of_compiles_required == 0)
 		return ;
 	enqueue_group(data, 0);
 	enqueue_group(data, 1);
 }
 
-/* Space initial odd-ring grants; later requests use normal EDF arbitration. */
+/* Space initial odd-ring grants; later requests use the selected policy. */
 long	initial_request_wait(t_data *data, t_request *request)
 {
 	long	slots;
 	long	spacing;
 	long	offset;
 
-	if (data->scheduler != EDF || data->number_of_coders < 3
+	if (data->number_of_coders < 3
 		|| data->number_of_coders % 2 == 0
 		|| request->sequence >= data->number_of_coders)
 		return (0);

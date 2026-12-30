@@ -35,9 +35,7 @@ static int	compile(t_coder *coder)
 		release_dongles(coder);
 		return (1);
 	}
-	log_action(coder, "has taken a dongle");
-	log_action(coder, "has taken a dongle");
-	log_action(coder, "is compiling");
+	log_compile(coder);
 	result = simulation_sleep_until(data,
 			start + (long)data->time_to_compile * 1000);
 	if (result == 0)

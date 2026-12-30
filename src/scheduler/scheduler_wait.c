@@ -81,7 +81,8 @@ void	wait_for_turn(t_coder *coder)
 	delay = get_request_wait(coder);
 	if (delay == 0)
 	{
-		pthread_cond_wait(&data->scheduler_cond, &data->scheduler_mutex);
+		if (!is_coder_turn(coder))
+			pthread_cond_wait(&data->scheduler_cond, &data->scheduler_mutex);
 		return ;
 	}
 	if (delay > 1000)

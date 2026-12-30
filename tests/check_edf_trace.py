@@ -52,8 +52,8 @@ def build(root):
     replace(root / 'src/simulation/init.c', 'void\tcleanup_all(t_data *data)\n{',
             'void\tcleanup_all(t_data *data)\n{\n\ttrace_dump(data);')
     coder = root / 'src/coders/coder.c'
-    replace(coder, '\tlog_action(coder, "has taken a dongle");\n\tlog_action',
-            '\ttrace_event(coder, \'C\', start);\n\tlog_action(coder, "has taken a dongle");\n\tlog_action')
+    replace(coder, '\tlog_compile(coder);',
+            '\ttrace_event(coder, \'C\', start);\n\tlog_compile(coder);')
     replace(coder, '\tif (result == 0)\n', '\ttrace_event(coder, \'c\', result);\n\tif (result == 0)\n')
     replace(coder, '\tlog_action(coder, "is debugging");',
             '\ttrace_event(coder, \'D\', start);\n\tlog_action(coder, "is debugging");')

@@ -82,6 +82,12 @@ def check(executable, args, expect_death, env, log_path=None):
     assert all(re.fullmatch(r'\d+ \d+ (has taken a dongle|is compiling|'
                            r'is debugging|is refactoring|burned out)', line)
                for line in lines), 'invalid output format'
+    for i, line in enumerate(lines):
+        if line.endswith('is compiling'):
+            coder = line.split()[1]
+            assert i >= 2 and all(re.fullmatch(
+                r'\d+ ' + coder + r' has taken a dongle', previous)
+                for previous in lines[i - 2:i]), 'interrupted compilation log group'
     deaths = [line for line in lines if line.endswith('burned out')]
     assert bool(deaths) == expect_death, f'unexpected outcome: {deaths}'
     if deaths:

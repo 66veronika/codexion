@@ -27,7 +27,7 @@ static int	submit_request(t_coder *coder)
 	return (heap_push(data, request));
 }
 
-static int	is_coder_turn(t_coder *coder)
+int	is_coder_turn(t_coder *coder)
 {
 	t_data	*data;
 	int		i;
